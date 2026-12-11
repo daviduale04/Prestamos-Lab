@@ -1,0 +1,21 @@
+services:
+  postgres-db:
+    image: postgres:16-alpine
+    container_name: prestamos_lab_postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: prestamos_lab_db
+      POSTGRES_USER: lab_app_user
+      POSTGRES_PASSWORD: lab_dev_password_123
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U lab_app_user -d prestamos_lab_db"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  postgres_data:
