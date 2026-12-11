@@ -1,4 +1,4 @@
-﻿package ec.edu.upse.equipos.domain.error;
+package ec.edu.upse.equipos.domain.error;
 
 public sealed interface ErrorDominio permits
         ErrorDominio.EquipoFueraDeServicio,

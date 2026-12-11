@@ -1,4 +1,4 @@
-﻿package ec.edu.upse.equipos.domain.model;
+package ec.edu.upse.equipos.domain.model;
 
 public enum EstadoSolicitud {
     PENDIENTE,

@@ -1,4 +1,4 @@
-﻿package ec.edu.upse.equipos.domain.rules;
+package ec.edu.upse.equipos.domain.rules;
 
 import ec.edu.upse.equipos.domain.error.ErrorDominio;
 import ec.edu.upse.equipos.domain.model.*;
