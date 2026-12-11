@@ -1,23 +1,21 @@
-﻿services:
-  mysql-db:
-    image: mysql:8.0
-    container_name: prestamos_lab_mysql
+services:
+  postgres-db:
+    image: postgres:16-alpine
+    container_name: prestamos_lab_postgres
     restart: unless-stopped
     environment:
-      MYSQL_DATABASE: prestamos_lab_db
-      MYSQL_USER: lab_app_user
-      MYSQL_PASSWORD: lab_dev_password_123
-      MYSQL_ROOT_PASSWORD: root_dev_password_123
+      POSTGRES_DB: prestamos_lab_db
+      POSTGRES_USER: lab_app_user
+      POSTGRES_PASSWORD: lab_dev_password_123
     ports:
-      - "3306:3306"
-    command: --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci
+      - "5432:5432"
     volumes:
-      - mysql_data:/var/lib/mysql
+      - postgres_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-proot_dev_password_123"]
+      test: ["CMD-SHELL", "pg_isready -U lab_app_user -d prestamos_lab_db"]
       interval: 5s
       timeout: 5s
       retries: 10
 
 volumes:
-  mysql_data:
+  postgres_data:
