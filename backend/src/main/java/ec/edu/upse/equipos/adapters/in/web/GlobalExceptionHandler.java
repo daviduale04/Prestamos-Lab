@@ -12,12 +12,12 @@ import java.util.Map;
 public class GlobalExceptionHandler {
 
     @ExceptionHandler(OperacionRechazadaException.class)
-    public ResponseEntity> manejarOperacionRechazada(OperacionRechazadaException ex) {
+    public ResponseEntity<?> manejarOperacionRechazada(OperacionRechazadaException ex) {
         return ResponseEntity.status(ex.getCodigoHttp()).body(Map.of("error", ex.getMessage()));
     }
 
     @ExceptionHandler({IllegalArgumentException.class, MethodArgumentNotValidException.class})
-    public ResponseEntity> manejarValidacion(Exception ex) {
+    public ResponseEntity<?> manejarValidacion(Exception ex) {
         String msg = (ex instanceof MethodArgumentNotValidException m)
                 ? m.getBindingResult().getAllErrors().get(0).getDefaultMessage()
                 : ex.getMessage();

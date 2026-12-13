@@ -19,7 +19,7 @@ public class HealthController {
     }
 
     @GetMapping
-    public ResponseEntity> health() {
+    public ResponseEntity<?> health() {
         int totalUnidades = equipoRepo.listarTodos().size();
         return ResponseEntity.ok(Map.of(
                 "status", "UP",
