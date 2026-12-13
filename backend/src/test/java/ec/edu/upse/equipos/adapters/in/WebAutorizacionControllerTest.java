@@ -11,10 +11,15 @@ import ec.edu.upse.equipos.domain.model.Periodo;
 import ec.edu.upse.equipos.domain.model.Solicitud;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.autoconfigure.EnableAutoConfiguration;
+import org.springframework.boot.autoconfigure.data.jpa.JpaRepositoriesAutoConfiguration;
+import org.springframework.boot.autoconfigure.jdbc.DataSourceAutoConfiguration;
+import org.springframework.boot.autoconfigure.orm.jpa.HibernateJpaAutoConfiguration;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.security.test.context.support.WithMockUser;
+import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
@@ -31,6 +36,12 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 @WebMvcTest(controllers = {EquipoController.class, SolicitudController.class})
 @Import({SecurityConfig.class, GlobalExceptionHandler.class})
+@ActiveProfiles("test")
+@EnableAutoConfiguration(exclude = {
+        DataSourceAutoConfiguration.class,
+        HibernateJpaAutoConfiguration.class,
+        JpaRepositoriesAutoConfiguration.class
+})
 class WebAutorizacionControllerTest {
 
     @Autowired
@@ -83,7 +94,6 @@ class WebAutorizacionControllerTest {
         when(solicitudesService.crearSolicitud(eq("EQ-LAP-01"), eq("solic1"), any(), any(), eq("Práctica")))
                 .thenReturn(creada);
 
-        // El cliente envía un userId falso ("otroUsuario"), pero el controlador usa auth.getName() ("solic1")
         mockMvc.perform(post("/api/solicitudes")
                         .with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)

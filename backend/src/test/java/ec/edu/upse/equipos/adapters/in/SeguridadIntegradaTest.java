@@ -1,5 +1,7 @@
 package ec.edu.upse.equipos.adapters.in;
 
+import ec.edu.upse.equipos.ports.out.EquipoRepositoryPort;
+import ec.edu.upse.equipos.ports.out.SolicitudRepositoryPort;
 import jakarta.servlet.http.Cookie;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -12,6 +14,8 @@ import org.springframework.mock.web.MockHttpSession;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 
@@ -23,6 +27,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 @SpringBootTest
 @AutoConfigureMockMvc
+@ActiveProfiles("test")
 @EnableAutoConfiguration(exclude = {DataSourceAutoConfiguration.class, HibernateJpaAutoConfiguration.class})
 class SeguridadIntegradaTest {
 
@@ -34,6 +39,12 @@ class SeguridadIntegradaTest {
 
     @Autowired
     private PasswordEncoder passwordEncoder;
+
+    @MockitoBean
+    private EquipoRepositoryPort equipoRepositoryPort;
+
+    @MockitoBean
+    private SolicitudRepositoryPort solicitudRepositoryPort;
 
     @Test
     void contrasenasSinteticas_estanHasheadasConBcrypt() {
@@ -62,7 +73,6 @@ class SeguridadIntegradaTest {
 
     @Test
     void loginLogout_yRenovacionDeTokenCsrfFuncionanCorrectamente() throws Exception {
-        // 1. Obtener cookie XSRF-TOKEN inicial (aún no hay HttpSession porque es anónimo)
         MvcResult csrfInicialRes = mockMvc.perform(get("/api/auth/csrf"))
                 .andExpect(status().isOk())
                 .andReturn();
@@ -70,7 +80,6 @@ class SeguridadIntegradaTest {
         Cookie xsrfCookie1 = csrfInicialRes.getResponse().getCookie("XSRF-TOKEN");
         assertNotNull(xsrfCookie1);
 
-        // 2. Login real con cuenta sintética y cookie/header CSRF válido -> aquí nace la HttpSession
         MvcResult loginRes = mockMvc.perform(post("/api/auth/login")
                         .cookie(xsrfCookie1)
                         .header("X-XSRF-TOKEN", xsrfCookie1.getValue())
@@ -84,26 +93,22 @@ class SeguridadIntegradaTest {
         MockHttpSession sessionAutenticada = (MockHttpSession) loginRes.getRequest().getSession(false);
         assertNotNull(sessionAutenticada);
 
-        // 3. Consultar /api/auth/me con la sesión autenticada
         mockMvc.perform(get("/api/auth/me").session(sessionAutenticada))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.username").value("solic1"));
 
-        // 4. Obtener token CSRF renovado tras login para poder hacer logout
         MvcResult csrfPostLogin = mockMvc.perform(get("/api/auth/csrf").session(sessionAutenticada))
                 .andExpect(status().isOk())
                 .andReturn();
         Cookie xsrfCookie2 = csrfPostLogin.getResponse().getCookie("XSRF-TOKEN");
         assertNotNull(xsrfCookie2);
 
-        // 5. Logout válido con el nuevo token CSRF
         mockMvc.perform(post("/api/auth/logout")
                         .session(sessionAutenticada)
                         .cookie(xsrfCookie2)
                         .header("X-XSRF-TOKEN", xsrfCookie2.getValue()))
                 .andExpect(status().isOk());
 
-        // 6. Verificar que tras logout la sesión quedó invalidada y devuelve 401
         mockMvc.perform(get("/api/auth/me").session(sessionAutenticada))
                 .andExpect(status().isUnauthorized());
     }
