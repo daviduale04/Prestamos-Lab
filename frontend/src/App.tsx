@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { api } from './api/client';
 import { filtrarEquipos, filtrarSolicitudesLocal } from './domain/filtros';
-import { Equipo, EstadoSolicitud, Solicitud, UsuarioSesion } from './domain/types';
+import { Equipo, EstadoSolicitud, OcupacionEquipo, Solicitud, UsuarioSesion } from './domain/types';
 
 type VistaActiva = 'catalogo' | 'reservar' | 'solicitudes';
 
@@ -11,33 +11,28 @@ export function App() {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [infoMsg, setInfoMsg] = useState<string | null>(null);
 
-  // Navegación y tema visual (en memoria React, sin localStorage)
   const [vista, setVista] = useState<VistaActiva>('catalogo');
   const [modoOscuro, setModoOscuro] = useState<boolean>(true);
 
-  // Login form
   const [username, setUsername] = useState('solic1');
   const [password, setPassword] = useState('DemoSolic123!');
 
-  // Datos principales
   const [equipos, setEquipos] = useState<Equipo[]>([]);
+  const [ocupaciones, setOcupaciones] = useState<OcupacionEquipo[]>([]);
   const [solicitudes, setSolicitudes] = useState<Solicitud[]>([]);
   const [busquedaEquipo, setBusquedaEquipo] = useState('');
   const [soloOperativos, setSoloOperativos] = useState(false);
 
-  // Consulta disponibilidad + nueva solicitud
   const [equipoSel, setEquipoSel] = useState('');
   const [inicio, setInicio] = useState('2026-12-15T09:00');
   const [fin, setFin] = useState('2026-12-15T11:00');
   const [motivo, setMotivo] = useState('');
   const [disponibilidadMsg, setDisponibilidadMsg] = useState<{ ok: boolean; texto: string } | null>(null);
 
-  // Alta equipo (Laboratorista)
   const [nuevoEqId, setNuevoEqId] = useState('');
   const [nuevoEqNombre, setNuevoEqNombre] = useState('');
   const [nuevoEqDesc, setNuevoEqDesc] = useState('');
 
-  // Filtros solicitudes
   const [filtroEstado, setFiltroEstado] = useState<EstadoSolicitud | ''>('');
   const [filtroBusqueda, setFiltroBusqueda] = useState('');
 
@@ -45,9 +40,14 @@ export function App() {
 
   const cargarDatos = async () => {
     try {
-      const [eqs, sols] = await Promise.all([api.listarEquipos(), api.listarSolicitudes()]);
+      const [eqs, sols, ocps] = await Promise.all([
+        api.listarEquipos(),
+        api.listarSolicitudes(),
+        api.listarOcupaciones()
+      ]);
       setEquipos(eqs);
       setSolicitudes(sols);
+      setOcupaciones(ocps);
       if (!equipoSel && eqs.length > 0) setEquipoSel(eqs[0].id);
     } catch (e: unknown) {
       setErrorMsg(e instanceof Error ? e.message : 'Error cargando datos');
@@ -93,6 +93,7 @@ export function App() {
     setUsuario(null);
     setEquipos([]);
     setSolicitudes([]);
+    setOcupaciones([]);
     setInfoMsg('Sesión cerrada de forma segura.');
   };
 
@@ -105,7 +106,7 @@ export function App() {
         ok: disp,
         texto: disp
           ? `Unidad ${equipoSel} DISPONIBLE para el periodo seleccionado.`
-          : `Unidad ${equipoSel} NO DISPONIBLE (fuera de servicio o traslapada con otra reserva).`
+          : `Unidad ${equipoSel} OCUPADA / NO DISPONIBLE en ese horario (ya existe una reserva aprobada o entregada, o la unidad está fuera de servicio).`
       });
     } catch (err: unknown) {
       setErrorMsg(err instanceof Error ? err.message : 'Error verificando disponibilidad');
@@ -240,11 +241,11 @@ export function App() {
   const solicitudesFiltradas = filtrarSolicitudesLocal(solicitudes, filtroEstado, filtroBusqueda);
   const operativosCount = equipos.filter((e) => e.operativo).length;
   const pendientesCount = solicitudes.filter((s) => s.estado === 'PENDIENTE').length;
-  const activasCount = solicitudes.filter((s) => s.estado === 'APROBADA' || s.estado === 'ENTREGADA').length;
+  const ocupadasCount = new Set(ocupaciones.map((o) => o.equipoId)).size;
+  const ocupacionesEquipoSel = ocupaciones.filter((o) => o.equipoId === equipoSel);
 
   return (
     <div className={themeClass}>
-      {/* BARRA DE NAVEGACIÓN SUPERIOR */}
       <nav className="navbar">
         <div className="navbar-inner">
           <div className="brand-area">
@@ -294,32 +295,30 @@ export function App() {
       </nav>
 
       <main className="container">
-        {/* RESUMEN RÁPIDO (KPIs) */}
         <div className="kpi-grid">
           <div className="kpi-card">
             <span className="kpi-label">Unidades Operativas</span>
             <strong className="kpi-value">{operativosCount} / {equipos.length}</strong>
           </div>
           <div className="kpi-card">
-            <span className="kpi-label">Solicitudes Pendientes</span>
-            <strong className="kpi-value">{pendientesCount}</strong>
+            <span className="kpi-label">Unidades Ocupadas / Reservadas</span>
+            <strong className="kpi-value">{ocupadasCount}</strong>
           </div>
           <div className="kpi-card">
-            <span className="kpi-label">Reservas Activas / En Uso</span>
-            <strong className="kpi-value">{activasCount}</strong>
+            <span className="kpi-label">Solicitudes Pendientes</span>
+            <strong className="kpi-value">{pendientesCount}</strong>
           </div>
         </div>
 
         {errorMsg && <div className="alert error">{errorMsg}</div>}
         {infoMsg && <div className="alert ok">{infoMsg}</div>}
 
-        {/* VISTA 1: CATÁLOGO DE UNIDADES */}
         {vista === 'catalogo' && (
           <section className="card fade-in">
             <div className="section-header">
               <div>
                 <h2>Catálogo de Unidades Identificables</h2>
-                <p className="muted">Consulta el estado operativo de cada equipo del laboratorio.</p>
+                <p className="muted">Estado operativo y disponibilidad actual de cada equipo del laboratorio.</p>
               </div>
               <div className="filters-row">
                 <input
@@ -341,38 +340,54 @@ export function App() {
                     <th>Código</th>
                     <th>Equipo</th>
                     <th>Especificaciones</th>
-                    <th>Estado</th>
+                    <th>Disponibilidad Actual</th>
                     <th>Acción</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {equiposFiltrados.map((eq) => (
-                    <tr key={eq.id}>
-                      <td><code className="code-id">{eq.id}</code></td>
-                      <td><strong>{eq.nombre}</strong></td>
-                      <td className="muted">{eq.descripcion}</td>
-                      <td>
-                        <span className={eq.operativo ? 'tag ok' : 'tag off'}>
-                          {eq.operativo ? 'OPERATIVA' : 'FUERA DE SERVICIO'}
-                        </span>
-                      </td>
-                      <td>
-                        {esLab ? (
-                          <button onClick={() => handleToggleOperativo(eq)} className="btn-small">
-                            {eq.operativo ? 'Desactivar' : 'Reactivar'}
-                          </button>
-                        ) : (
-                          <button
-                            disabled={!eq.operativo}
-                            onClick={() => reservarDesdeCatalogo(eq.id)}
-                            className="btn-primary btn-small"
-                          >
-                            Reservar
-                          </button>
-                        )}
-                      </td>
-                    </tr>
-                  ))}
+                  {equiposFiltrados.map((eq) => {
+                    const reservasActivas = ocupaciones.filter((o) => o.equipoId === eq.id);
+                    const estaOcupado = reservasActivas.length > 0;
+
+                    return (
+                      <tr key={eq.id}>
+                        <td><code className="code-id">{eq.id}</code></td>
+                        <td><strong>{eq.nombre}</strong></td>
+                        <td className="muted">{eq.descripcion}</td>
+                        <td>
+                          {!eq.operativo ? (
+                            <span className="tag off">FUERA DE SERVICIO</span>
+                          ) : estaOcupado ? (
+                            <div>
+                              <span className="tag status-pendiente">OCUPADO / RESERVADO</span>
+                              {reservasActivas.map((r, idx) => (
+                                <small key={idx} className="brand-sub" style={{ marginTop: '4px' }}>
+                                  {r.estado}: {r.inicio.replace('T', ' ').slice(0, 16)} → {r.fin.replace('T', ' ').slice(0, 16)}
+                                </small>
+                              ))}
+                            </div>
+                          ) : (
+                            <span className="tag ok">DISPONIBLE</span>
+                          )}
+                        </td>
+                        <td>
+                          {esLab ? (
+                            <button onClick={() => handleToggleOperativo(eq)} className="btn-small">
+                              {eq.operativo ? 'Desactivar' : 'Reactivar'}
+                            </button>
+                          ) : (
+                            <button
+                              disabled={!eq.operativo}
+                              onClick={() => reservarDesdeCatalogo(eq.id)}
+                              className={estaOcupado ? 'btn-secondary btn-small' : 'btn-primary btn-small'}
+                            >
+                              {estaOcupado ? 'Otro horario' : 'Reservar'}
+                            </button>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>
@@ -391,7 +406,6 @@ export function App() {
           </section>
         )}
 
-        {/* VISTA 2: DISPONIBILIDAD Y CREACIÓN DE RESERVA */}
         {vista === 'reservar' && (
           <section className="card fade-in">
             <div className="section-header">
@@ -401,15 +415,31 @@ export function App() {
               </div>
             </div>
 
+            {ocupacionesEquipoSel.length > 0 && (
+              <div className="alert error">
+                <strong>Aviso de ocupación para {equipoSel}:</strong> Esta unidad ya tiene reservas aprobadas o entregadas en los siguientes horarios:
+                <ul style={{ margin: '0.4rem 0 0 1.2rem' }}>
+                  {ocupacionesEquipoSel.map((o, i) => (
+                    <li key={i}>
+                      [{o.estado}] {o.inicio.replace('T', ' ').slice(0, 16)} hasta {o.fin.replace('T', ' ').slice(0, 16)}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+
             <form onSubmit={handleCrearSolicitud} className="form-grid">
               <label>
                 Unidad del laboratorio
-                <select value={equipoSel} onChange={(e) => setEquipoSel(e.target.value)}>
-                  {equipos.map((eq) => (
-                    <option key={eq.id} value={eq.id}>
-                      {eq.id} — {eq.nombre} {eq.operativo ? '' : '(Fuera de servicio)'}
-                    </option>
-                  ))}
+                <select value={equipoSel} onChange={(e) => { setEquipoSel(e.target.value); setDisponibilidadMsg(null); }}>
+                  {equipos.map((eq) => {
+                    const ocupado = ocupaciones.some((o) => o.equipoId === eq.id);
+                    return (
+                      <option key={eq.id} value={eq.id}>
+                        {eq.id} — {eq.nombre} {!eq.operativo ? '(Fuera de servicio)' : ocupado ? '(Con reservas activas)' : '(Disponible)'}
+                      </option>
+                    );
+                  })}
                 </select>
               </label>
               <label>
@@ -442,7 +472,6 @@ export function App() {
           </section>
         )}
 
-        {/* VISTA 3: GESTIÓN E HISTORIAL DE SOLICITUDES */}
         {vista === 'solicitudes' && (
           <section className="card fade-in">
             <div className="section-header">

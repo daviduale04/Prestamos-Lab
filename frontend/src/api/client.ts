@@ -1,4 +1,4 @@
-import { Equipo, EstadoSolicitud, Solicitud, UsuarioSesion } from '../domain/types';
+import { Equipo, EstadoSolicitud, OcupacionEquipo, Solicitud, UsuarioSesion } from '../domain/types';
 
 function leerCookieXsrf(): string {
   const match = document.cookie.split('; ').find((row) => row.startsWith('XSRF-TOKEN='));
@@ -71,6 +71,11 @@ export const api = {
       headers: { [csrf.headerName]: csrf.token }
     });
     await obtenerTokenCsrf();
+  },
+  async listarOcupaciones(): Promise<OcupacionEquipo[]> {
+    const res = await fetch('/api/equipos/ocupaciones', { credentials: 'include' });
+    if (!res.ok) return [];
+    return res.json();
   },
   async listarEquipos(): Promise<Equipo[]> {
     const res = await fetch('/api/equipos', { credentials: 'include' });

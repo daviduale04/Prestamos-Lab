@@ -36,3 +36,10 @@ export interface Solicitud {
   entregadaEn?: string | null;
   devueltaEn?: string | null;
 }
+
+export interface OcupacionEquipo {
+  equipoId: string;
+  estado: 'APROBADA' | 'ENTREGADA';
+  inicio: string;
+  fin: string;
+}

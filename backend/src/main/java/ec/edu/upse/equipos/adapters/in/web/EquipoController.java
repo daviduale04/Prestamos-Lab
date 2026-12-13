@@ -2,6 +2,8 @@ package ec.edu.upse.equipos.adapters.in.web;
 
 import ec.edu.upse.equipos.application.GestionCatalogoService;
 import ec.edu.upse.equipos.domain.model.Equipo;
+import ec.edu.upse.equipos.domain.model.EstadoSolicitud;
+import ec.edu.upse.equipos.ports.out.SolicitudRepositoryPort;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import org.springframework.format.annotation.DateTimeFormat;
@@ -19,9 +21,11 @@ import java.util.Map;
 public class EquipoController {
 
     private final GestionCatalogoService catalogoService;
+    private final SolicitudRepositoryPort solicitudRepo;
 
-    public EquipoController(GestionCatalogoService catalogoService) {
+    public EquipoController(GestionCatalogoService catalogoService, SolicitudRepositoryPort solicitudRepo) {
         this.catalogoService = catalogoService;
+        this.solicitudRepo = solicitudRepo;
     }
 
     public record EquipoRequest(
@@ -37,9 +41,24 @@ public class EquipoController {
             boolean operativo
     ) {}
 
+    public record OcupacionResumen(
+            String equipoId,
+            EstadoSolicitud estado,
+            LocalDateTime inicio,
+            LocalDateTime fin
+    ) {}
+
     @GetMapping
     public List<Equipo> listar() {
         return catalogoService.listarCatalogo();
+    }
+
+    @GetMapping("/ocupaciones")
+    public List<OcupacionResumen> listarOcupacionesActivas() {
+        return solicitudRepo.listarTodas().stream()
+                .filter(s -> s.estado() == EstadoSolicitud.APROBADA || s.estado() == EstadoSolicitud.ENTREGADA)
+                .map(s -> new OcupacionResumen(s.equipoId(), s.estado(), s.periodo().inicio(), s.periodo().fin()))
+                .toList();
     }
 
     @GetMapping("/{id}/disponibilidad")
