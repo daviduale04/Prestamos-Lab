@@ -95,13 +95,13 @@ public class SecurityConfig {
                 .loginProcessingUrl("/api/auth/login")
                 .successHandler((req, res, authentication) -> {
                     res.setStatus(HttpStatus.OK.value());
-                    res.setContentType(MediaType.APPLICATION_JSON_VALUE);
+                    res.setContentType("application/json;charset=UTF-8");
                     String role = authentication.getAuthorities().iterator().next().getAuthority();
                     res.getWriter().write("{\"username\":\"" + authentication.getName() + "\",\"role\":\"" + role + "\"}");
                 })
                 .failureHandler((req, res, ex) -> {
                     res.setStatus(HttpStatus.UNAUTHORIZED.value());
-                    res.setContentType(MediaType.APPLICATION_JSON_VALUE);
+                    res.setContentType("application/json;charset=UTF-8");
                     res.getWriter().write("{\"error\":\"Credenciales sintéticas inválidas\"}");
                 })
             )
@@ -111,19 +111,19 @@ public class SecurityConfig {
                 .deleteCookies("JSESSIONID")
                 .logoutSuccessHandler((req, res, authentication) -> {
                     res.setStatus(HttpStatus.OK.value());
-                    res.setContentType(MediaType.APPLICATION_JSON_VALUE);
+                    res.setContentType("application/json;charset=UTF-8");
                     res.getWriter().write("{\"message\":\"Sesión cerrada\"}");
                 })
             )
             .exceptionHandling(ex -> ex
                 .authenticationEntryPoint((req, res, authEx) -> {
                     res.setStatus(HttpStatus.UNAUTHORIZED.value());
-                    res.setContentType(MediaType.APPLICATION_JSON_VALUE);
+                    res.setContentType("application/json;charset=UTF-8");
                     res.getWriter().write("{\"error\":\"No autenticado (401)\"}");
                 })
                 .accessDeniedHandler((req, res, deniedEx) -> {
                     res.setStatus(HttpStatus.FORBIDDEN.value());
-                    res.setContentType(MediaType.APPLICATION_JSON_VALUE);
+                    res.setContentType("application/json;charset=UTF-8");
                     res.getWriter().write("{\"error\":\"Acceso denegado o token CSRF inválido (403)\"}");
                 })
             );
